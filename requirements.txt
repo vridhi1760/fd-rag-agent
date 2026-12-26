@@ -1,0 +1,37 @@
+# --- Environment / config ---
+python-dotenv
+
+# --- Scraping (FD rates) ---
+selenium
+webdriver-manager
+pandas
+
+# --- Scraping (T&C pages) ---
+requests
+trafilatura
+lxml_html_clean   # required by trafilatura's justext dependency (split out of lxml)
+beautifulsoup4   # still used by the FD rate scraper for table parsing
+
+# --- Database ---
+supabase
+
+# --- RAG / embeddings ---
+langchain
+langchain-community
+langchain-text-splitters
+pypdf
+sentence-transformers
+
+# --- LLM (Gemini) ---
+google-genai
+pydantic
+
+# --- Backend ---
+fastapi
+uvicorn
+
+# --- Frontend ---
+streamlit
+
+# --- Testing ---
+pytest

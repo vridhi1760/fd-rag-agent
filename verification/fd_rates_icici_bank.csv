@@ -1,0 +1,16 @@
+raw_tenure,raw_general_rate,raw_senior_rate,normalized_min_days,normalized_max_days,parsed_general_rate,parsed_senior_rate
+7 to 45 Days,2.75%,3.25%,7,45,2.75,3.25
+46 to 90 Days,4%,4.5%,46,90,4.0,4.5
+91 to 184 Days,4.5%,5%,91,184,4.5,5.0
+185 to < 1 Year,5.5%,6%,185,185,5.5,6.0
+1 Year to < 18 Months,6.25%,6.75%,365,365,6.25,6.75
+18 Months to 2 Years,6.3%,6.8%,540,730,6.3,6.8
+2 Years 1 Day to 3 Years,6.45%,6.95%,731,1095,6.45,6.95
+3 Years 1 Day to 5 Years,"6.5%
+HIGHEST","7.1%
+HIGHEST",1096,1825,,
+5 Years 1 Day to 10 Years,"6.5%
+HIGHEST",7%,1826,3650,,7.0
+5Y (Tax Saver FD),"6.5%
+HIGHEST","7.1%
+HIGHEST",1825,1825,,

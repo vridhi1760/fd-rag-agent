@@ -1,0 +1,20 @@
+# Secrets
+.env
+credentials.json
+
+# Python and Node
+venv/
+__pycache__/
+*.pyc
+node_modules/
+
+# Backups, logs and local data
+backups/
+*.log
+output.txt
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+
+verification/*.txt

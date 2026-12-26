@@ -1,0 +1,19 @@
+raw_tenure,raw_general_rate,raw_senior_rate,normalized_min_days,normalized_max_days,parsed_general_rate,parsed_senior_rate
+7 - 14 Days,2.75%,3.25%,7,14,2.75,3.25
+15 - 30 Days,2.75%,3.25%,15,30,2.75,3.25
+31 - 45 Days,3.00%,3.50%,31,45,3.0,3.5
+46 - 90 Days,3.50%,4.00%,46,90,3.5,4.0
+91 Days,4.00%,4.50%,91,91,4.0,4.5
+92 Days - 179 Days,4.25%,4.75%,92,179,4.25,4.75
+180 Days,5.00%,5.50%,180,180,5.0,5.5
+181 Days to 269 Days,5.50%,6.00%,181,269,5.5,6.0
+270 Days,5.50%,6.00%,270,270,5.5,6.0
+271 Days to 363 Days,6.00%,6.50%,271,363,6.0,6.5
+364 Days,6.00%,6.50%,364,364,6.0,6.5
+365 Days to less than 15 Months,6.35%,6.85%,365,365,6.35,6.85
+15 Months - less than 18 Months,6.45%,6.95%,450,450,6.45,6.95
+18 months - less than 2 years,6.55%,7.05%,540,540,6.55,7.05
+2 years- less than 3 years,6.80%,7.30%,730,730,6.8,7.3
+3 years and above but less than 4 years,6.40%,6.90%,1095,36500,6.4,6.9
+4 years and above but less than 5 years,6.40%,6.90%,1460,36500,6.4,6.9
+5 years and above upto and inclusive of 10 years,6.25%,6.75%,1825,36500,6.25,6.75
