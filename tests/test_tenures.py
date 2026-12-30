@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from scraping.scrape_fd_rates import normalize_pnb_tenure, normalize_tenure, safe_float
+from scraping.scrape_fd_rates import (
+    normalize_pnb_tenure, normalize_tenure, parse_sbi_cells, safe_float,
+)
 
 VERIFICATION = Path(__file__).parent.parent / "verification"
 
@@ -53,3 +55,13 @@ def test_slabs_cover_7_days_to_10_years_without_gaps(bank, parse):
 def test_rate_with_badge_text():
     assert safe_float("6.5%\nHIGHEST") == 6.5
     assert safe_float("n/a") is None
+
+
+@pytest.mark.parametrize("cells, expected", [
+    (["5 years and up to 10 years", "6.05", "7.05*"], ("5 years and up to 10 years", "6.05", "7.05")),
+    (["1 Year to less than 2 years", "6.40", "6.25", "6.90", "6.75"],
+     ("1 Year to less than 2 years", "6.25", "6.75")),
+    (["A title spanning the table"], None),
+])
+def test_sbi_table_layouts(cells, expected):
+    assert parse_sbi_cells(cells) == expected

@@ -935,6 +935,27 @@ def scrape_kotak(driver):
 # SBI
 # ============================================================================
 
+def parse_sbi_cells(cells):
+    """
+    Return (tenure, general rate, senior rate) from one SBI table row.
+
+    SBI shows 3 columns normally, and 5 when a rate change is announced:
+        tenure | general | senior
+        tenure | old general | new general | old senior | new senior
+    Returns None for any other shape, such as a title row.
+    """
+
+    rate_columns = {3: (1, 2), 5: (2, 4)}.get(len(cells))
+
+    if rate_columns is None:
+        return None
+
+    cells = [" ".join(cell.replace("*", "").split()) for cell in cells]
+    general, senior = rate_columns
+
+    return cells[0], cells[general], cells[senior]
+
+
 def scrape_sbi(driver):
 
     bank = "SBI"
@@ -982,29 +1003,15 @@ def scrape_sbi(driver):
 
             cells = row.find_elements(
                 By.TAG_NAME,
-                "p"
+                "td"
             )
 
-            if len(cells) < 5:
+            parsed = parse_sbi_cells([cell.text for cell in cells])
+
+            if parsed is None:
                 continue
 
-            tenure = (
-                cells[0]
-                .text
-                .replace("**", "")
-                .replace("*", "")
-                .strip()
-            )
-
-            general_rate = cells[2].text.strip()
-
-            senior_rate = (
-                cells[4]
-                .text
-                .replace("**", "")
-                .replace("*", "")
-                .strip()
-            )
+            tenure, general_rate, senior_rate = parsed
 
             if any(
                 unit in tenure.lower()
