@@ -39,6 +39,30 @@ def test_partial_scrape_keeps_old_rows(db, upload):
     assert labels(db, PNB) == before
 
 
+def test_bank_merging_its_slabs_removes_the_old_ones(db, upload):
+    """PNB's labels from the 31 December 2026 run: 23 slabs became 19."""
+    new = [
+        "7 to 14 Days", "15 to 45 Days", "46 to 90 Days", "91 to 179 Days",
+        "180 to 270 Days", "271 Days to 302 Days", "303 Days",
+        "304 Days to <1 Year", "1 Year", ">1 Year to 443 Days", "444 Days",
+        "445 Days to 679 Days", "680 Days", "681 Days to 2 years",
+        ">2 to 3 Years", ">3 Years to 1203 Days", "1204 Days",
+        "1205 Days to 5 Years", ">5 Years to 10 Years",
+    ]
+    upload(rates.process_rows([
+        {"bank": "Punjab National Bank", "tenure_label": label, "general_rate": "6.00",
+         "senior_rate": "6.50", "tenure_normalizer": "pnb"}
+        for label in new
+    ]))
+    assert labels(db, PNB) == set(new)
+
+
+def test_scrape_with_a_gap_keeps_old_rows(db, upload):
+    before = labels(db, PNB)
+    upload(scraped(db, PNB, "Punjab National Bank", drop=["444 Days"]))
+    assert labels(db, PNB) == before
+
+
 def test_unparsed_rows_block_pruning(db, upload):
     before = labels(db, ICICI)
     rows = scraped(db, ICICI, "ICICI Bank", drop=["5Y (Tax Saver FD)"])

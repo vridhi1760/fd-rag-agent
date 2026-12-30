@@ -69,9 +69,10 @@ if not SUPABASE_KEY:
 
 BACKUP_DIR = "backups"
 
-# Stale rows are removed only if at least this share of a bank's stored
-# slabs was refreshed by the current run.
-MIN_FRESH_SHARE = 0.7
+# Every bank here offers FDs from 7 days to 10 years. A scrape counts as
+# complete only if its slabs cover that whole range.
+MIN_TENURE_DAYS = 7
+MAX_TENURE_DAYS = 3650
 os.makedirs(BACKUP_DIR, exist_ok=True)
 
 
@@ -755,7 +756,8 @@ def scrape_icici(driver):
             )
         )
 
-        tab_button.click()
+        # A normal click fails when the sticky page header covers the button.
+        driver.execute_script("arguments[0].click();", tab_button)
 
         time.sleep(2)
 
@@ -1743,29 +1745,35 @@ def get_bank_id(supabase, bank_name):
 # UPLOAD TO SUPABASE
 # ============================================================================
 
-def prune_stale_rates(supabase, bank_id, bank_name, scraped_at, fresh_count):
+def is_complete_scrape(rows):
+    """True if the slabs cover 7 days to 10 years with no gap or overlap."""
+
+    slabs = sorted((row["tenure_days_min"], row["tenure_days_max"]) for row in rows)
+
+    return (
+        bool(slabs)
+        and slabs[0][0] == MIN_TENURE_DAYS
+        and slabs[-1][1] == MAX_TENURE_DAYS
+        and all(
+            start == previous_end + 1
+            for (_, previous_end), (start, _) in zip(slabs, slabs[1:])
+        )
+    )
+
+
+def prune_stale_rates(supabase, bank_id, bank_name, scraped_at, fresh_rows):
     """
     Delete a bank's rows that this run did not refresh (slabs the bank has
     renamed or withdrawn), so the agent never quotes them.
 
-    Skipped when the run returned far fewer slabs than are stored: that
-    looks like a broken scrape, not a real change by the bank.
+    Skipped if the fresh slabs have gaps or overlaps. Comparing row counts
+    does not work: banks do merge slabs (PNB went from 23 to 19).
     """
 
-    stored = (
-        supabase
-        .table("fd_rates")
-        .select("id")
-        .eq("bank_id", bank_id)
-        .execute()
-        .data
-    )
-
-    # After the upsert, "stored" holds both fresh and stale rows.
-    if fresh_count < MIN_FRESH_SHARE * len(stored):
+    if not is_complete_scrape(fresh_rows):
         log.warning(
-            f"{bank_name}: only {fresh_count} of {len(stored)} stored "
-            "slabs were refreshed. Keeping the old rows; check the scraper."
+            f"{bank_name}: the scraped slabs do not cover 7 days to 10 "
+            "years exactly once. Keeping the old rows; check the scraper."
         )
         return
 
@@ -1821,7 +1829,7 @@ def upload_to_supabase(rows, no_prune=frozenset()):
     # Cache bank IDs so we don't query the banks
     # table for every single FD rate.
     bank_ids = {}
-    saved = Counter()
+    saved = {}
     failed_banks = set()
 
     for row in rows:
@@ -1890,7 +1898,7 @@ def upload_to_supabase(rows, no_prune=frozenset()):
             )
 
             success += 1
-            saved[bank_name] += 1
+            saved.setdefault(bank_name, []).append(row)
 
             log.info(
                 f"Saved: "
@@ -1910,7 +1918,7 @@ def upload_to_supabase(rows, no_prune=frozenset()):
                 f"{e}"
             )
 
-    for bank_name, count in saved.items():
+    for bank_name, fresh_rows in saved.items():
 
         if bank_name in failed_banks or bank_name in no_prune:
             log.warning(
@@ -1925,7 +1933,7 @@ def upload_to_supabase(rows, no_prune=frozenset()):
                 bank_ids[bank_name],
                 bank_name,
                 rows[0]["scraped_at"],
-                count
+                fresh_rows
             )
         except Exception as e:
             log.error(f"{bank_name}: could not remove stale rows: {e}")
