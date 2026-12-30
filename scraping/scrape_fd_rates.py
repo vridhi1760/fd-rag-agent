@@ -36,6 +36,7 @@ import csv
 import json
 import time
 import logging
+from collections import Counter
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -67,6 +68,10 @@ if not SUPABASE_KEY:
 
 
 BACKUP_DIR = "backups"
+
+# Stale rows are removed only if at least this share of a bank's stored
+# slabs was refreshed by the current run.
+MIN_FRESH_SHARE = 0.7
 os.makedirs(BACKUP_DIR, exist_ok=True)
 
 
@@ -347,6 +352,19 @@ def normalize_pnb_tenure(tenure_str):
     text = re.sub(
         r">\s*",
         ">",
+        text
+    )
+
+    # "7 to 14 Days" writes the unit once, for both sides. Copy it onto
+    # the lower bound. Numbers above 31 are already days ("180 to 1 Year").
+    def add_lower_unit(match):
+        number, upper, unit = match.groups()
+        lower_unit = "day" if float(number) > 31 else unit
+        return f"{number} {lower_unit} to {upper}"
+
+    text = re.sub(
+        r"(\d+(?:\.\d+)?) to ([<>]?\s*\d+(?:\.\d+)?\s*(year|month|day)\b)",
+        add_lower_unit,
         text
     )
 
@@ -1725,10 +1743,61 @@ def get_bank_id(supabase, bank_name):
 # UPLOAD TO SUPABASE
 # ============================================================================
 
-def upload_to_supabase(rows):
+def prune_stale_rates(supabase, bank_id, bank_name, scraped_at, fresh_count):
+    """
+    Delete a bank's rows that this run did not refresh (slabs the bank has
+    renamed or withdrawn), so the agent never quotes them.
+
+    Skipped when the run returned far fewer slabs than are stored: that
+    looks like a broken scrape, not a real change by the bank.
+    """
+
+    stored = (
+        supabase
+        .table("fd_rates")
+        .select("id")
+        .eq("bank_id", bank_id)
+        .execute()
+        .data
+    )
+
+    # After the upsert, "stored" holds both fresh and stale rows.
+    if fresh_count < MIN_FRESH_SHARE * len(stored):
+        log.warning(
+            f"{bank_name}: only {fresh_count} of {len(stored)} stored "
+            "slabs were refreshed. Keeping the old rows; check the scraper."
+        )
+        return
+
+    deleted = (
+        supabase
+        .table("fd_rates")
+        .delete()
+        .eq("bank_id", bank_id)
+        .lt("scraped_at", scraped_at)
+        .execute()
+        .data
+    )
+
+    for row in deleted:
+        log.info(f"{bank_name}: removed stale slab '{row['tenure_label']}'")
+
+
+def banks_with_skipped_rows(raw_rows, processed_rows):
+    """Banks where at least one scraped row could not be parsed."""
+
+    raw = Counter(row["bank"] for row in raw_rows)
+    processed = Counter(row["bank"] for row in processed_rows)
+
+    return {bank for bank in raw if processed[bank] < raw[bank]}
+
+
+def upload_to_supabase(rows, no_prune=frozenset()):
 
     """
-    Upload processed FD rates.
+    Upload processed FD rates, then remove each bank's stale rows.
+
+    Banks in no_prune, and banks with a failed upload, keep their old rows.
 
     IMPORTANT:
 
@@ -1752,6 +1821,8 @@ def upload_to_supabase(rows):
     # Cache bank IDs so we don't query the banks
     # table for every single FD rate.
     bank_ids = {}
+    saved = Counter()
+    failed_banks = set()
 
     for row in rows:
 
@@ -1819,6 +1890,7 @@ def upload_to_supabase(rows):
             )
 
             success += 1
+            saved[bank_name] += 1
 
             log.info(
                 f"Saved: "
@@ -1829,6 +1901,7 @@ def upload_to_supabase(rows):
         except Exception as e:
 
             failed += 1
+            failed_banks.add(row.get("bank"))
 
             log.error(
                 f"Supabase upload failed for "
@@ -1836,6 +1909,26 @@ def upload_to_supabase(rows):
                 f"{row.get('tenure_label')}: "
                 f"{e}"
             )
+
+    for bank_name, count in saved.items():
+
+        if bank_name in failed_banks or bank_name in no_prune:
+            log.warning(
+                f"{bank_name}: some rows were not saved, "
+                "so stale rows were kept"
+            )
+            continue
+
+        try:
+            prune_stale_rates(
+                supabase,
+                bank_ids[bank_name],
+                bank_name,
+                rows[0]["scraped_at"],
+                count
+            )
+        except Exception as e:
+            log.error(f"{bank_name}: could not remove stale rows: {e}")
 
     log.info(
         "Supabase upload complete: "
@@ -1899,7 +1992,8 @@ def main():
     # --------------------------------------------------------
 
     upload_to_supabase(
-        processed_rows
+        processed_rows,
+        no_prune=banks_with_skipped_rows(raw_rows, processed_rows)
     )
 
     # --------------------------------------------------------

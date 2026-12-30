@@ -559,6 +559,10 @@ def upload_bank_tc(
 
     tc_chunks:
         Stores the actual text chunks and embeddings.
+
+    Once every new chunk is stored, the bank's older documents are removed
+    so repeated runs do not fill search results with copies. If any chunk
+    fails, the new document is removed instead and the old one stays.
     """
 
     # ---------------------------------------------------------------
@@ -658,6 +662,31 @@ def upload_bank_tc(
         f"{bank}: inserted "
         f"{inserted}/{len(rows)} chunks"
     )
+
+    if inserted < len(rows):
+        log.error(f"{bank}: incomplete upload, keeping the previous document")
+        delete_document(supabase, document_id)
+        return
+
+    old_docs = (
+        supabase
+        .table("tc_documents")
+        .select("id")
+        .eq("bank_id", bank_id)
+        .neq("id", document_id)
+        .execute()
+        .data
+    )
+
+    for doc in old_docs:
+        delete_document(supabase, doc["id"])
+
+
+def delete_document(supabase, document_id):
+    """Delete a T&C document and its chunks (chunks first, for the FK)."""
+
+    supabase.table("tc_chunks").delete().eq("document_id", document_id).execute()
+    supabase.table("tc_documents").delete().eq("id", document_id).execute()
 
 
 # ---------------------------------------------------------------------------

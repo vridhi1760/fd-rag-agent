@@ -1,0 +1,14 @@
+# Enough to run tests/ offline. sentence-transformers is stubbed in
+# tests/conftest.py, so CI does not download PyTorch.
+pytest
+python-dotenv
+pydantic
+selenium
+webdriver-manager
+supabase
+requests
+trafilatura
+lxml_html_clean
+langchain-community
+langchain-text-splitters
+pypdf
