@@ -9,6 +9,13 @@ class LookupRatesArgs(BaseModel):
     is_senior_citizen: bool = Field(default=False, description="Whether to use senior citizen rate instead of general rate")
 
 
+class RateHistoryArgs(BaseModel):
+    """Show how a bank's FD rate for a given tenure has changed over time."""
+    bank: str = Field(description="Bank name, e.g. 'SBI', 'HDFC Bank'")
+    tenure_days: int = Field(description="Tenure in days (1 year=365, 1 month=30)", gt=0)
+    is_senior_citizen: bool = Field(default=False, description="Whether to use senior citizen rates")
+
+
 class CompareBanksArgs(BaseModel):
     """Compare FD rates across banks for a given tenure, optionally filtered."""
     tenure_days: int = Field(description="Tenure in days", gt=0)

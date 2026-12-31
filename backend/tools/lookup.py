@@ -21,7 +21,7 @@ def lookup_rates(args: LookupRatesArgs) -> dict:
 
     rate_res = (
         sb.table("fd_rates")
-        .select("tenure_label, tenure_days_min, tenure_days_max, general_rate, senior_rate")
+        .select("tenure_label, tenure_days_min, tenure_days_max, general_rate, senior_rate, scraped_at")
         .eq("bank_id", bank_id)
         .lte("tenure_days_min", args.tenure_days)
         .gte("tenure_days_max", args.tenure_days)
@@ -40,4 +40,5 @@ def lookup_rates(args: LookupRatesArgs) -> dict:
         "tenure_label": row["tenure_label"],
         "is_senior_citizen": args.is_senior_citizen,
         "rate": rate,
+        "rates_as_of": row["scraped_at"][:10],
     }

@@ -33,12 +33,6 @@ def test_stale_slab_is_removed_and_other_banks_untouched(db, upload):
     assert labels(db, PNB) == pnb
 
 
-def test_partial_scrape_keeps_old_rows(db, upload):
-    before = labels(db, PNB)
-    upload(scraped(db, PNB, "Punjab National Bank")[:5])
-    assert labels(db, PNB) == before
-
-
 def test_bank_merging_its_slabs_removes_the_old_ones(db, upload):
     """PNB's labels from the 31 December 2026 run: 23 slabs became 19."""
     new = [
@@ -57,19 +51,40 @@ def test_bank_merging_its_slabs_removes_the_old_ones(db, upload):
     assert labels(db, PNB) == set(new)
 
 
-def test_scrape_with_a_gap_keeps_old_rows(db, upload):
-    before = labels(db, PNB)
-    upload(scraped(db, PNB, "Punjab National Bank", drop=["444 Days"]))
-    assert labels(db, PNB) == before
+def run_main(db, monkeypatch, raw_rows):
+    monkeypatch.setattr(rates, "create_client", lambda *_: db)
+    monkeypatch.setattr(rates, "run_all_scrapers", lambda: raw_rows)
+    monkeypatch.setattr(rates, "save_local_backup", lambda rows: None)
+    return rates.main()
 
 
-def test_unparsed_rows_block_pruning(db, upload):
-    before = labels(db, ICICI)
-    rows = scraped(db, ICICI, "ICICI Bank", drop=["5Y (Tax Saver FD)"])
-    skipped = rates.banks_with_skipped_rows(rows + rows[:1], rows)
-    assert skipped == {"ICICI Bank"}
-    upload(rows, no_prune=skipped)
-    assert labels(db, ICICI) == before
+def raw_from(db, bank_ids):
+    names = {b["id"]: b["name"] for b in db.tables["banks"]}
+    return [
+        {"bank": names[r["bank_id"]], "tenure_label": r["tenure_label"],
+         "general_rate": str(r["general_rate"]), "senior_rate": str(r["senior_rate"]),
+         **({"tenure_normalizer": "pnb"} if r["bank_id"] == PNB else {})}
+        for r in db.tables["fd_rates"]
+        if r["bank_id"] in bank_ids and "Tax Saver" not in r["tenure_label"]
+    ]
+
+
+def test_clean_run_succeeds_and_records_history(db, monkeypatch):
+    raw = raw_from(db, {1, 2, 3, 4, 5})
+    assert run_main(db, monkeypatch, raw) == 0
+    assert len(db.tables["fd_rates_history"]) == len(raw) == len(db.tables["fd_rates"])
+
+
+def test_bad_bank_fails_the_run_but_others_update(db, monkeypatch):
+    before = [dict(r) for r in db.tables["fd_rates"] if r["bank_id"] == 3]
+    assert run_main(db, monkeypatch, raw_from(db, {1, 2, 4, 5})) == 1
+    assert [r for r in db.tables["fd_rates"] if r["bank_id"] == 3] == before
+    assert {r["bank_id"] for r in db.tables["fd_rates_history"]} == {1, 2, 4, 5}
+
+
+def test_history_failure_is_reported(db, monkeypatch):
+    db.fail_inserts.add("fd_rates_history")
+    assert run_main(db, monkeypatch, raw_from(db, {1, 2, 3, 4, 5})) == 1
 
 
 def ingest(db, chunks):

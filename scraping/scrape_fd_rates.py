@@ -36,7 +36,7 @@ import csv
 import json
 import time
 import logging
-from collections import Counter
+import sys
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -49,6 +49,8 @@ from selenium.webdriver.support import expected_conditions as EC
 from webdriver_manager.chrome import ChromeDriverManager
 
 from supabase import create_client
+
+from scraping.quality import find_problems
 
 
 # ============================================================================
@@ -69,10 +71,6 @@ if not SUPABASE_KEY:
 
 BACKUP_DIR = "backups"
 
-# Every bank here offers FDs from 7 days to 10 years. A scrape counts as
-# complete only if its slabs cover that whole range.
-MIN_TENURE_DAYS = 7
-MAX_TENURE_DAYS = 3650
 os.makedirs(BACKUP_DIR, exist_ok=True)
 
 
@@ -1752,37 +1750,11 @@ def get_bank_id(supabase, bank_name):
 # UPLOAD TO SUPABASE
 # ============================================================================
 
-def is_complete_scrape(rows):
-    """True if the slabs cover 7 days to 10 years with no gap or overlap."""
-
-    slabs = sorted((row["tenure_days_min"], row["tenure_days_max"]) for row in rows)
-
-    return (
-        bool(slabs)
-        and slabs[0][0] == MIN_TENURE_DAYS
-        and slabs[-1][1] == MAX_TENURE_DAYS
-        and all(
-            start == previous_end + 1
-            for (_, previous_end), (start, _) in zip(slabs, slabs[1:])
-        )
-    )
-
-
-def prune_stale_rates(supabase, bank_id, bank_name, scraped_at, fresh_rows):
+def prune_stale_rates(supabase, bank_id, bank_name, scraped_at):
     """
     Delete a bank's rows that this run did not refresh (slabs the bank has
     renamed or withdrawn), so the agent never quotes them.
-
-    Skipped if the fresh slabs have gaps or overlaps. Comparing row counts
-    does not work: banks do merge slabs (PNB went from 23 to 19).
     """
-
-    if not is_complete_scrape(fresh_rows):
-        log.warning(
-            f"{bank_name}: the scraped slabs do not cover 7 days to 10 "
-            "years exactly once. Keeping the old rows; check the scraper."
-        )
-        return
 
     deleted = (
         supabase
@@ -1798,21 +1770,14 @@ def prune_stale_rates(supabase, bank_id, bank_name, scraped_at, fresh_rows):
         log.info(f"{bank_name}: removed stale slab '{row['tenure_label']}'")
 
 
-def banks_with_skipped_rows(raw_rows, processed_rows):
-    """Banks where at least one scraped row could not be parsed."""
-
-    raw = Counter(row["bank"] for row in raw_rows)
-    processed = Counter(row["bank"] for row in processed_rows)
-
-    return {bank for bank in raw if processed[bank] < raw[bank]}
-
-
-def upload_to_supabase(rows, no_prune=frozenset()):
+def upload_to_supabase(rows):
 
     """
-    Upload processed FD rates, then remove each bank's stale rows.
+    Upload processed FD rates, add them to the history table, then remove
+    each bank's stale rows. Pass only banks that passed the quality checks.
 
-    Banks in no_prune, and banks with a failed upload, keep their old rows.
+    Returns {bank: reason} for banks that were not fully saved. Those keep
+    their old rows.
 
     IMPORTANT:
 
@@ -1837,7 +1802,7 @@ def upload_to_supabase(rows, no_prune=frozenset()):
     # table for every single FD rate.
     bank_ids = {}
     saved = {}
-    failed_banks = set()
+    problems = {}
 
     for row in rows:
 
@@ -1905,7 +1870,7 @@ def upload_to_supabase(rows, no_prune=frozenset()):
             )
 
             success += 1
-            saved.setdefault(bank_name, []).append(row)
+            saved.setdefault(bank_name, []).append(db_row)
 
             log.info(
                 f"Saved: "
@@ -1916,7 +1881,7 @@ def upload_to_supabase(rows, no_prune=frozenset()):
         except Exception as e:
 
             failed += 1
-            failed_banks.add(row.get("bank"))
+            problems[row.get("bank")] = "some rows failed to upload"
 
             log.error(
                 f"Supabase upload failed for "
@@ -1927,23 +1892,31 @@ def upload_to_supabase(rows, no_prune=frozenset()):
 
     for bank_name, fresh_rows in saved.items():
 
-        if bank_name in failed_banks or bank_name in no_prune:
-            log.warning(
-                f"{bank_name}: some rows were not saved, "
-                "so stale rows were kept"
-            )
+        if bank_name in problems:
             continue
+
+        try:
+            (
+                supabase
+                .table("fd_rates_history")
+                .upsert(
+                    fresh_rows,
+                    on_conflict="bank_id,tenure_label,scraped_at"
+                )
+                .execute()
+            )
+        except Exception as e:
+            problems[bank_name] = f"history not saved: {e}"
 
         try:
             prune_stale_rates(
                 supabase,
                 bank_ids[bank_name],
                 bank_name,
-                rows[0]["scraped_at"],
-                fresh_rows
+                rows[0]["scraped_at"]
             )
         except Exception as e:
-            log.error(f"{bank_name}: could not remove stale rows: {e}")
+            problems[bank_name] = f"stale rows not removed: {e}"
 
     log.info(
         "Supabase upload complete: "
@@ -1951,12 +1924,15 @@ def upload_to_supabase(rows, no_prune=frozenset()):
         f"{failed} failed"
     )
 
+    return problems
+
 
 # ============================================================================
 # MAIN
 # ============================================================================
 
 def main():
+    """Run the scraper. Returns the exit code: 1 if any bank had a problem."""
 
     log.info(
         "Starting FD rate scrape run"
@@ -1975,7 +1951,7 @@ def main():
             "Aborting."
         )
 
-        return
+        return 1
 
     # --------------------------------------------------------
     # 2. Process
@@ -1992,7 +1968,7 @@ def main():
             "parsed. Aborting upload."
         )
 
-        return
+        return 1
 
     # --------------------------------------------------------
     # 3. Save local backup
@@ -2006,9 +1982,13 @@ def main():
     # 4. Upload to Supabase
     # --------------------------------------------------------
 
-    upload_to_supabase(
-        processed_rows,
-        no_prune=banks_with_skipped_rows(raw_rows, processed_rows)
+    # Banks that fail the quality checks are left as they are in the database.
+    problems = find_problems(SCRAPERS, raw_rows, processed_rows)
+
+    problems.update(
+        upload_to_supabase(
+            [row for row in processed_rows if row["bank"] not in problems]
+        )
     )
 
     # --------------------------------------------------------
@@ -2020,10 +2000,15 @@ def main():
         f"{len(processed_rows)} rows processed."
     )
 
+    for bank, reason in problems.items():
+        log.error(f"NOT FULLY UPDATED: {bank}: {reason}")
+
+    return 1 if problems else 0
+
 
 # ============================================================================
 # ENTRY POINT
 # ============================================================================
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

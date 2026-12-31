@@ -26,7 +26,7 @@ def test_lookup_reports_missing_bank_and_tenure():
 def test_compare_is_sorted_and_covers_all_banks():
     rows = compare.compare_banks(CompareBanksArgs(tenure_days=730))["results"]
     assert len(rows) == 5
-    assert rows[0] == {"bank": "Kotak Mahindra Bank", "tenure_label": "2 years- less than 3 years", "rate": 6.8}
+    assert rows[0] == {"bank": "Kotak Mahindra Bank", "tenure_label": "2 years- less than 3 years", "rate": 6.8, "rates_as_of": "2026-08-30"}
     assert [r["rate"] for r in rows] == sorted((r["rate"] for r in rows), reverse=True)
 
 

@@ -32,6 +32,7 @@ class FakeQuery:
 
     def __init__(self, db, name):
         self.db, self.name = db, name
+        self.sort = None
         self.filters, self.action, self.payload, self.max_rows = [], "select", None, None
 
     def _where(self, test):
@@ -58,6 +59,10 @@ class FakeQuery:
 
     def ilike(self, col, pattern):
         return self._where(lambda r: pattern.strip("%").lower() in r[col].lower())
+
+    def order(self, col):
+        self.sort = col
+        return self
 
     def limit(self, n):
         self.max_rows = n
@@ -96,6 +101,8 @@ class FakeQuery:
             return types.SimpleNamespace(data=out)
 
         hits = [r for r in rows if all(f(r) for f in self.filters)][: self.max_rows]
+        if self.sort:
+            hits.sort(key=lambda r: r[self.sort])
         if self.action == "delete":
             self.db.tables[self.name] = [r for r in rows if r not in hits]
         elif self.name == "fd_rates":
@@ -129,5 +136,5 @@ def db():
     """A copy of the real tables, exported from Supabase (August 2026 rates)."""
     return FakeSupabase(
         banks=_load("banks.csv"), fd_rates=_load("fd_rates.csv"),
-        tc_documents=[], tc_chunks=[],
+        fd_rates_history=[], tc_documents=[], tc_chunks=[],
     )
