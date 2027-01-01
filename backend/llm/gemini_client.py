@@ -115,7 +115,7 @@ def _create_interaction_with_retry(max_retries=3, **kwargs):
     
 
 
-def run_query(user_question: str, max_rounds: int = 5) -> str:
+def run_query(user_question: str, trace: list | None = None, max_rounds: int = 5) -> str:
     """
     Manual tool-calling loop, Interactions API version.
 
@@ -130,6 +130,8 @@ def run_query(user_question: str, max_rounds: int = 5) -> str:
     matching pydantic schema (never trust raw LLM output directly), run
     the real Python function, and send ALL of that round's results back
     together, chained via previous_interaction_id.
+
+    If trace is a list, each tool call is added to it (used by evaluation/).
     """
     interaction = _create_interaction_with_retry(
         model=MODEL_NAME,
@@ -161,6 +163,9 @@ def run_query(user_question: str, max_rounds: int = 5) -> str:
                     # hand it back to the model as the tool result so it
                     # can explain or retry, instead of crashing.
                     result = {"error": str(e)}
+
+            if trace is not None:
+                trace.append({"tool": tool_name, "args": raw_args, "result": result})
 
             function_results_input.append({
                 "type": "function_result",

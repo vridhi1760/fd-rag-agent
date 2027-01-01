@@ -1,0 +1,228 @@
+{
+  "bank_questions": [
+    {
+      "bank": "HDFC Bank",
+      "question": "What is the penalty if I break my HDFC FD early?",
+      "answer": "Interest is 1% lower than the rate for the period held.",
+      "evidence": "will be 1% lower"
+    },
+    {
+      "bank": "HDFC Bank",
+      "question": "Will I get any interest if I close my HDFC FD after 5 days?",
+      "answer": "No interest within 7 days (domestic and NRO).",
+      "evidence": "no interest will be paid if the deposit is liquidated within 7 days"
+    },
+    {
+      "bank": "HDFC Bank",
+      "question": "I have an NRE FD with HDFC and want to close it after 8 months. Do I earn interest?",
+      "answer": "No interest before 1 year.",
+      "evidence": "liquidated before the completion of 1 year"
+    },
+    {
+      "bank": "HDFC Bank",
+      "question": "Does HDFC charge a penalty if the FD holder dies and the family closes the FD?",
+      "answer": "No penal charges.",
+      "evidence": "will not attract any penal charges"
+    },
+    {
+      "bank": "HDFC Bank",
+      "question": "What does HDFC do when my FD matures and I have given no instructions?",
+      "answer": "The bank may renew it, with interest, for a similar tenor.",
+      "evidence": "renew the deposit along with accrued interest"
+    },
+    {
+      "bank": "HDFC Bank",
+      "question": "Can I break a jointly held HDFC FD online?",
+      "answer": "Online only for a single owner.",
+      "evidence": "prematurely liquidated through Netbanking only if"
+    },
+    {
+      "bank": "HDFC Bank",
+      "question": "How does HDFC count days for FD interest in a leap year?",
+      "answer": "366 days in a leap year.",
+      "evidence": "366 days in a leap year"
+    },
+    {
+      "bank": "HDFC Bank",
+      "question": "My HDFC FD pays only 80 rupees of interest. Where does it go?",
+      "answer": "Payouts up to Rs 100 go to the savings or current account.",
+      "evidence": "less than or equal to Rs 100"
+    },
+    {
+      "bank": "SBI",
+      "question": "What is SBI's penalty for closing an FD of 3 lakh early?",
+      "answer": "0.5% up to Rs 5 lakh.",
+      "evidence": "0.5% or 1% below the rate applicable"
+    },
+    {
+      "bank": "SBI",
+      "question": "What are the shortest and longest FD periods at SBI?",
+      "answer": "7 days to 10 years.",
+      "evidence": "minimum period of 7 days up to maximum period of 10 years"
+    },
+    {
+      "bank": "SBI",
+      "question": "Can I borrow money against my SBI fixed deposit?",
+      "answer": "Yes, a loan facility is available.",
+      "evidence": "Loan facility is available against Term Deposit"
+    },
+    {
+      "bank": "SBI",
+      "question": "How do I stop SBI from deducting tax on my FD interest?",
+      "answer": "Submit Form 15G/15H.",
+      "evidence": "may furnish Form 15G/15H in duplicate"
+    },
+    {
+      "bank": "SBI",
+      "question": "What happens to my SBI FD on maturity if I do nothing?",
+      "answer": "Renewed for the same period at the prevailing rate.",
+      "evidence": "automatically renewed for the same period"
+    },
+    {
+      "bank": "SBI",
+      "question": "Does it cost anything to move my SBI FD to another branch?",
+      "answer": "No, it is free.",
+      "evidence": "transferred from one branch to another free of cost"
+    },
+    {
+      "bank": "SBI",
+      "question": "Can a company or a trust open an FD with SBI?",
+      "answer": "Yes.",
+      "evidence": "can be opened by individuals, partnership firms"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "What penalty does Kotak charge now for breaking a 2 year FD?",
+      "answer": "1.00% for 365 days and above.",
+      "evidence": "Greater than or equal to 365 days | 1.00%"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "Is my money in a Kotak FD insured?",
+      "answer": "Yes, by DICGC up to Rs 5 lakh per depositor.",
+      "evidence": "insured with DICGC for an amount of Rs 5 lakhs"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "Is there a penalty for withdrawing an ActivMoney FD early at Kotak?",
+      "answer": "No.",
+      "evidence": "No penalty** is levied on premature withdrawal of FDs created through the ActivMoney"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "Do senior citizens get the extra rate on a 4 crore Kotak FD?",
+      "answer": "No, not on bulk deposits of Rs 3 crore and above.",
+      "evidence": "shall not be applicable to Bulk deposits"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "What is the minimum balance for sweep in on a Kotak 811 account?",
+      "answer": "Rs 20,000 for sweep in.",
+      "evidence": "Kotak 811 account | Rs 25,000 (Sweep out) Rs 20,000"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "What is the minimum amount for a non-withdrawable FD at Kotak?",
+      "answer": "Rs 3 crore.",
+      "evidence": "offered for amount 3 crore and above only"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "How long do I have to report a mistake in my Kotak FD advice?",
+      "answer": "7 days from the email.",
+      "evidence": "within 7 days from the date of the email"
+    },
+    {
+      "bank": "Kotak Mahindra Bank",
+      "question": "Is interest on a 90 day Kotak FD simple or compound?",
+      "answer": "Simple interest below 181 days.",
+      "evidence": "calculated at maturity as Simple Interest"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "What is ICICI's penalty for breaking an FD within one year?",
+      "answer": "0.50%.",
+      "evidence": "Less than 1 year <0.50%>"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "How much does ICICI deduct if I close a 2 year FD of 5 lakh early?",
+      "answer": "1.00%.",
+      "evidence": "1 year and above but <5 years <1.00%>"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "How many nominees can I add to an ICICI FD?",
+      "answer": "One online, up to four at a branch.",
+      "evidence": "up to four nominees"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "Above what interest amount does ICICI deduct TDS?",
+      "answer": "Rs 50,000 a year, Rs 1,00,000 for senior citizens.",
+      "evidence": "threshold limit for this purpose is ₹50,000"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "Can I close a joint ICICI FD through mobile banking?",
+      "answer": "No.",
+      "evidence": "shall not be permitted through Net Banking"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "Can I use my ICICI tax saver FD as security for a loan?",
+      "answer": "No.",
+      "evidence": "shall not be pledged to secure any loan"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "What is the most I can put in an ICICI 80C tax saving FD?",
+      "answer": "Rs 1,50,000.",
+      "evidence": "the maximum amount of Deposit which can be placed shall be"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "Does ICICI pay simple or compound interest on a 3 month FD?",
+      "answer": "Simple interest up to 6 months.",
+      "evidence": "simple interest) rates for tenures up to 6 months"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "I lost my ICICI FD receipt. Can I get a new one?",
+      "answer": "Yes, a duplicate, on giving an indemnity bond.",
+      "evidence": "issue a duplicate receipt"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "What TDS rate does ICICI apply if I have not given my PAN?",
+      "answer": "The prevailing rate or 20%, whichever is higher.",
+      "evidence": "prevailing rate or 20%"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "Will ICICI renew my tax saver FD automatically?",
+      "answer": "No.",
+      "evidence": "Tax Saver FDs will be closed on maturity and cannot be renewed"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "Does ICICI give loans against FDs?",
+      "answer": "Yes, at the bank's discretion.",
+      "evidence": "Loan against the Fixed Deposit maybe given"
+    },
+    {
+      "bank": "ICICI Bank",
+      "question": "Is there a penalty if an ICICI FD is closed because the customer died?",
+      "answer": "No.",
+      "evidence": "will not attract any penal charges"
+    }
+  ],
+  "general_questions": [
+    "What is the penalty for breaking an FD early?",
+    "What happens when my FD matures and I give no instructions?",
+    "Can I take a loan against my FD?",
+    "How can I avoid TDS on FD interest?",
+    "What happens to an FD if the depositor dies?",
+    "Can I close a joint FD before maturity?"
+  ]
+}
