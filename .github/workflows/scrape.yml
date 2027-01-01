@@ -3,7 +3,7 @@ name: scrape rates
 # The run fails, and GitHub emails you, if any bank's data is not usable.
 on:
   schedule:
-    - cron: "47 2 * * *"  # 08:17 in India
+    - cron: "47 2 * * 1"  # Mondays, 08:17 in India
   workflow_dispatch:
 permissions:
   contents: read
