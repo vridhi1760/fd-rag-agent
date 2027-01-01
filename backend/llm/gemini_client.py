@@ -4,10 +4,13 @@ import time
 from dotenv import load_dotenv
 from google import genai
 
-from backend.tools.schemas import LookupRatesArgs, CompareBanksArgs, CalculateMaturityArgs, SearchTcArgs
+from backend.tools.schemas import (
+    CalculateMaturityArgs, CompareBanksArgs, LookupRatesArgs, RateHistoryArgs, SearchTcArgs,
+)
 from backend.tools.lookup import lookup_rates
 from backend.tools.compare import compare_banks
 from backend.tools.calculate import calculate_maturity
+from backend.tools.history import rate_history
 
 from backend.tools.search_tc import search_tc_policies
 load_dotenv()
@@ -47,6 +50,7 @@ def _schema_to_tool_dict(name: str, schema_cls) -> dict:
 
 TOOLS = [
     _schema_to_tool_dict("lookup_rates", LookupRatesArgs),
+    _schema_to_tool_dict("rate_history", RateHistoryArgs),
     _schema_to_tool_dict("compare_banks", CompareBanksArgs),
     _schema_to_tool_dict("calculate_maturity", CalculateMaturityArgs),
      _schema_to_tool_dict("search_tc_policies", SearchTcArgs),
@@ -55,6 +59,7 @@ TOOLS = [
 # tool name -> (pydantic schema for re-validation, python function to run)
 TOOL_REGISTRY = {
     "lookup_rates": (LookupRatesArgs, lookup_rates),
+    "rate_history": (RateHistoryArgs, rate_history),
     "compare_banks": (CompareBanksArgs, compare_banks),
     "calculate_maturity": (CalculateMaturityArgs, calculate_maturity),
     "search_tc_policies": (SearchTcArgs, search_tc_policies),
@@ -62,9 +67,10 @@ TOOL_REGISTRY = {
 
 SYSTEM_INSTRUCTION = (
     "You are an assistant that answers questions about Indian bank Fixed "
-    "Deposit (FD) rates and policies. For rate lookups, comparisons, and "
-    "maturity calculations, ALWAYS call the matching tool instead of "
-    "answering from memory or doing arithmetic yourself.\n\n"
+    "Deposit (FD) rates and policies. For rate lookups, comparisons, "
+    "rate changes over time, and maturity calculations, ALWAYS call the matching tool instead of "
+    "answering from memory or doing arithmetic yourself. When you quote a "
+    "rate, give its `rates_as_of` date.\n\n"
     "For questions about bank policies, terms, conditions, or penalties "
     "(e.g. premature withdrawal rules), ALWAYS call search_tc_policies and "
     "base your answer ONLY on the returned chunks. Never answer policy "

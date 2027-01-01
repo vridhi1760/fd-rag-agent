@@ -36,6 +36,7 @@ import csv
 import json
 import time
 import logging
+import sys
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -48,6 +49,8 @@ from selenium.webdriver.support import expected_conditions as EC
 from webdriver_manager.chrome import ChromeDriverManager
 
 from supabase import create_client
+
+from scraping.quality import find_problems
 
 
 # ============================================================================
@@ -67,6 +70,7 @@ if not SUPABASE_KEY:
 
 
 BACKUP_DIR = "backups"
+
 os.makedirs(BACKUP_DIR, exist_ok=True)
 
 
@@ -347,6 +351,19 @@ def normalize_pnb_tenure(tenure_str):
     text = re.sub(
         r">\s*",
         ">",
+        text
+    )
+
+    # "7 to 14 Days" writes the unit once, for both sides. Copy it onto
+    # the lower bound. Numbers above 31 are already days ("180 to 1 Year").
+    def add_lower_unit(match):
+        number, upper, unit = match.groups()
+        lower_unit = "day" if float(number) > 31 else unit
+        return f"{number} {lower_unit} to {upper}"
+
+    text = re.sub(
+        r"(\d+(?:\.\d+)?) to ([<>]?\s*\d+(?:\.\d+)?\s*(year|month|day)\b)",
+        add_lower_unit,
         text
     )
 
@@ -737,7 +754,8 @@ def scrape_icici(driver):
             )
         )
 
-        tab_button.click()
+        # A normal click fails when the sticky page header covers the button.
+        driver.execute_script("arguments[0].click();", tab_button)
 
         time.sleep(2)
 
@@ -915,6 +933,27 @@ def scrape_kotak(driver):
 # SBI
 # ============================================================================
 
+def parse_sbi_cells(cells):
+    """
+    Return (tenure, general rate, senior rate) from one SBI table row.
+
+    SBI shows 3 columns normally, and 5 when a rate change is announced:
+        tenure | general | senior
+        tenure | old general | new general | old senior | new senior
+    Returns None for any other shape, such as a title row.
+    """
+
+    rate_columns = {3: (1, 2), 5: (2, 4)}.get(len(cells))
+
+    if rate_columns is None:
+        return None
+
+    cells = [" ".join(cell.replace("*", "").split()) for cell in cells]
+    general, senior = rate_columns
+
+    return cells[0], cells[general], cells[senior]
+
+
 def scrape_sbi(driver):
 
     bank = "SBI"
@@ -962,29 +1001,15 @@ def scrape_sbi(driver):
 
             cells = row.find_elements(
                 By.TAG_NAME,
-                "p"
+                "td"
             )
 
-            if len(cells) < 5:
+            parsed = parse_sbi_cells([cell.text for cell in cells])
+
+            if parsed is None:
                 continue
 
-            tenure = (
-                cells[0]
-                .text
-                .replace("**", "")
-                .replace("*", "")
-                .strip()
-            )
-
-            general_rate = cells[2].text.strip()
-
-            senior_rate = (
-                cells[4]
-                .text
-                .replace("**", "")
-                .replace("*", "")
-                .strip()
-            )
+            tenure, general_rate, senior_rate = parsed
 
             if any(
                 unit in tenure.lower()
@@ -1725,10 +1750,34 @@ def get_bank_id(supabase, bank_name):
 # UPLOAD TO SUPABASE
 # ============================================================================
 
+def prune_stale_rates(supabase, bank_id, bank_name, scraped_at):
+    """
+    Delete a bank's rows that this run did not refresh (slabs the bank has
+    renamed or withdrawn), so the agent never quotes them.
+    """
+
+    deleted = (
+        supabase
+        .table("fd_rates")
+        .delete()
+        .eq("bank_id", bank_id)
+        .lt("scraped_at", scraped_at)
+        .execute()
+        .data
+    )
+
+    for row in deleted:
+        log.info(f"{bank_name}: removed stale slab '{row['tenure_label']}'")
+
+
 def upload_to_supabase(rows):
 
     """
-    Upload processed FD rates.
+    Upload processed FD rates, add them to the history table, then remove
+    each bank's stale rows. Pass only banks that passed the quality checks.
+
+    Returns {bank: reason} for banks that were not fully saved. Those keep
+    their old rows.
 
     IMPORTANT:
 
@@ -1752,6 +1801,8 @@ def upload_to_supabase(rows):
     # Cache bank IDs so we don't query the banks
     # table for every single FD rate.
     bank_ids = {}
+    saved = {}
+    problems = {}
 
     for row in rows:
 
@@ -1819,6 +1870,7 @@ def upload_to_supabase(rows):
             )
 
             success += 1
+            saved.setdefault(bank_name, []).append(db_row)
 
             log.info(
                 f"Saved: "
@@ -1829,6 +1881,7 @@ def upload_to_supabase(rows):
         except Exception as e:
 
             failed += 1
+            problems[row.get("bank")] = "some rows failed to upload"
 
             log.error(
                 f"Supabase upload failed for "
@@ -1837,11 +1890,41 @@ def upload_to_supabase(rows):
                 f"{e}"
             )
 
+    for bank_name, fresh_rows in saved.items():
+
+        if bank_name in problems:
+            continue
+
+        try:
+            (
+                supabase
+                .table("fd_rates_history")
+                .upsert(
+                    fresh_rows,
+                    on_conflict="bank_id,tenure_label,scraped_at"
+                )
+                .execute()
+            )
+        except Exception as e:
+            problems[bank_name] = f"history not saved: {e}"
+
+        try:
+            prune_stale_rates(
+                supabase,
+                bank_ids[bank_name],
+                bank_name,
+                rows[0]["scraped_at"]
+            )
+        except Exception as e:
+            problems[bank_name] = f"stale rows not removed: {e}"
+
     log.info(
         "Supabase upload complete: "
         f"{success} succeeded, "
         f"{failed} failed"
     )
+
+    return problems
 
 
 # ============================================================================
@@ -1849,6 +1932,7 @@ def upload_to_supabase(rows):
 # ============================================================================
 
 def main():
+    """Run the scraper. Returns the exit code: 1 if any bank had a problem."""
 
     log.info(
         "Starting FD rate scrape run"
@@ -1867,7 +1951,7 @@ def main():
             "Aborting."
         )
 
-        return
+        return 1
 
     # --------------------------------------------------------
     # 2. Process
@@ -1884,7 +1968,7 @@ def main():
             "parsed. Aborting upload."
         )
 
-        return
+        return 1
 
     # --------------------------------------------------------
     # 3. Save local backup
@@ -1898,8 +1982,13 @@ def main():
     # 4. Upload to Supabase
     # --------------------------------------------------------
 
-    upload_to_supabase(
-        processed_rows
+    # Banks that fail the quality checks are left as they are in the database.
+    problems = find_problems(SCRAPERS, raw_rows, processed_rows)
+
+    problems.update(
+        upload_to_supabase(
+            [row for row in processed_rows if row["bank"] not in problems]
+        )
     )
 
     # --------------------------------------------------------
@@ -1911,10 +2000,15 @@ def main():
         f"{len(processed_rows)} rows processed."
     )
 
+    for bank, reason in problems.items():
+        log.error(f"NOT FULLY UPDATED: {bank}: {reason}")
+
+    return 1 if problems else 0
+
 
 # ============================================================================
 # ENTRY POINT
 # ============================================================================
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

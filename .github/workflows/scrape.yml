@@ -1,0 +1,29 @@
+name: scrape rates
+# Needs the SUPABASE_URL and SUPABASE_KEY repository secrets.
+# The run fails, and GitHub emails you, if any bank's data is not usable.
+on:
+  schedule:
+    - cron: "47 2 * * 1"  # Mondays, 08:17 in India
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: scrape
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install selenium webdriver-manager supabase python-dotenv
+      - run: python -m scraping.scrape_fd_rates
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rates
+          path: backups/
