@@ -15,3 +15,6 @@ create table if not exists fd_rates_history (
 
 create index if not exists fd_rates_history_bank_time
     on fd_rates_history (bank_id, scraped_at);
+
+-- No policies: only the backend's service key can use this table.
+alter table fd_rates_history enable row level security;
